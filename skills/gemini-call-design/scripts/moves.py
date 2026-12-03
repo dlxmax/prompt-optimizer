@@ -11,7 +11,7 @@ Sources:  DIR/<case>.txt, the student's own text. --rubric: the owner's rubric t
 init writes one empty row per moved level. Fill each from the source text:
   rubric_old, rubric_new  the rubric's words for each level, copied
   quotes                  the student's words that decide it, copied (a list)
-  verdict                 right | wrong | borderline (is NEW the right level?)
+  verdict                 right | wrong (is NEW the right level? unclear: decide from the book behind the rubric)
   reason                  why those words meet one level and not the other
 check recomputes the moves, so a deleted row still counts as not read.
 Exit 0 only when every move is read, none is wrong and every case was compared.
@@ -22,7 +22,7 @@ import re
 import sys
 from pathlib import Path
 
-VERDICTS = ("right", "wrong", "borderline")
+VERDICTS = ("right", "wrong")
 SETTERS = ("owner", "me", "pipeline")
 MIN_QUOTE_WORDS = 4
 
