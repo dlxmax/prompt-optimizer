@@ -26,7 +26,8 @@ in your main Claude Code session whenever a Gemini call is added or changed,
 and decides up front what goes to code, the Decisions API, embeddings,
 Flash-Lite or Flash, at which thinking level, and how small the bench is. It
 posts that design before writing code, then sends the finished prompt to the
-agent for review.
+agent for review. When a grader change moves levels, its `moves.py` script
+requires evidence from the student's text for every moved case.
 
 ## Install
 

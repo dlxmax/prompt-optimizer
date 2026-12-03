@@ -1,6 +1,6 @@
 ---
 name: gemini-call-design
-description: Use for any work on a prompt that a Gemini call sends: writing, revising, rewording, shortening, reviewing or debugging a prompt, grader question, rubric criterion, Decisions question (gemini-decision-1), feedback or lesson-generation prompt, cutoff or threshold, bench, or schema, even when the user just says "the prompt", "the grader", "the question" or "fix the wording" and never says Gemini. Also when adding or changing a Gemini API call (google-genai, generateContent, Interactions, gemini-* ids, gemini-embedding-*), its model, thinking level or fallback chain, and before sending a Gemini prompt to prompt-optimizer. Load it before the first edit or run, however small, and reload it after compaction. Decides code vs Decisions vs embeddings vs a generating call, tier, thinking, splitting, schema, bench, and when to settle a question yourself instead of asking the owner. Not for edits that touch no LLM prompt or call.
+description: Use for any work on a prompt that a Gemini call sends: writing, rewording, reviewing or debugging a prompt, grader question, rubric criterion, Decisions question (gemini-decision-1), feedback or lesson-generation prompt, cutoff, bench or schema, even when the user just says "the prompt", "the grader" or "fix the wording". Also for code that turns model replies into levels (level rules, caps), for reading a replay or regrade, and before telling the user a grade or grader output is right, wrong, fixed or should change ("are you sure?", "compare these two"). Also when adding or changing a Gemini API call (google-genai, Interactions, gemini-* ids), its model, thinking level or fallback chain, and before sending a Gemini prompt to prompt-optimizer. Load it before the first edit, run or verdict, however small, and reload it after compaction. Decides code vs Decisions vs embeddings vs a generating call, tier, thinking, splitting, schema, bench, label checks. Not for edits that touch no LLM prompt, call or grade.
 ---
 
 # Gemini call design
@@ -9,7 +9,7 @@ Decide the architecture before writing the prompt. Cited guides sit in the plugi
 
 Requires the ask-gemini plugin (dlxmax/ask-gemini) >= 0.4.7 for `probe.py` (`generate`/`decide`/`embed`, `-m`, `--thinking`, `--fallback-class`). Missing or older: tell the user to install or update it; until then skip the probe, say it was skipped, and never substitute a bench.
 
-## 0. Gate: answer before you offer, propose or start any run or cutoff change
+## 0. Gate: answer before you offer, propose or start any run or cutoff change, state a verdict on an output or recommend a grade change (line 10), commit or report moved levels (line 11), code a level rule (line 12), or say a case was checked (line 13)
 
 Answer these when you propose the run, not only before starting it. The user's "yes, check those" approves the check, not the route you named; re-answer line 2 before running.
 1. `Stage: <1.1-1.5>, <n> calls.`
@@ -21,7 +21,19 @@ Answer these when you propose the run, not only before starting it. The user's "
 7. Before asking the owner for a label, a cutoff or a mid-band ruling: apply line 6, then run the 2.3.5 controls probe. Ask only if both leave it open. Owner labels, once they exist, set thresholds (2.3.1) and ground truth (3.5); their absence never blocks a run or a provisional cutoff.
 8. Runs within §3.3's limits (any Lite or Decisions run, up to 5 Flash calls) need no ask: start them. A staged, unposted write after a cache snapshot is reversible: no ask.
 9. PASS = the optimizer's own `PASS` label; "provisional" or fixes pending is not one. No bench or commit before it. A declined fix goes back to the optimizer with the reason.
-10. Before calling any output false or a miss (line 6, a review, a hand edit, a findings file, a task handed to another step): `Label check: <criterion text> | <the student's words> | <2-3 peers on the same criterion>.` Quote the owner's rubric or course material, never the pipeline's own rule, and say which rule the output applied. A label with no line 10 is unconfirmed: write it as "my label (unconfirmed)", never "is false", so later steps do not inherit it as fact. A label arriving in task arguments or an earlier findings file gets line 10 before line 1. A model that keeps the opposite answer across two wordings while controls behave: re-run line 10 before a third wording, and say "my label may be wrong".
+10. Before calling any output or level right, wrong, a miss, improved, or the same as another case, and before recommending a grade change (line 6, a review, a hand edit, a findings file, a report, a task handed to another step): `Label check: <criterion text> | <the student's words> | <2-3 peers on the same criterion>.`
+   10.1. Quote the owner's rubric or course material, never the pipeline's own rule, and say which rule the output applied. The finding string and the probability are the output under judgment, never its evidence.
+   10.2. "Same as X" needs both cases side by side on every part of the criterion, not only the shared fault.
+   10.3. A label with neither a line 10 nor a filled line 11 row is unconfirmed: write it as "my label (unconfirmed)" or "not checked", never "is false" or "is right", so later steps do not inherit it as fact. It never supports a grade change or a fix. A line 11 row covers only that case's new level: a grade-change recommendation or a "same as" claim still needs line 10.
+   10.4. Line 6 and "don't nitpick" limit which faults you raise, never the check on a claim you make.
+   10.5. A label arriving in task arguments or an earlier findings file gets line 10 before line 1.
+   10.6. A model that keeps the opposite answer across two wordings while controls behave: re-run line 10 before a third wording, and say "my label may be wrong".
+11. A replay, regrade or bench moved any level (prompt, cutoff, code rule or mapping): before the commit or report, run `scripts/moves.py init`, fill each row from the student's text, then run `scripts/moves.py check` (this skill's base directory; `--help` gives the formats). Each moved case is a new claim, not a consequence of the rule: knowing which rule fired does not make the new level right.
+   11.1. `set_by` is who chose the reference level: owner, me or pipeline. Only an owner's level counts as agreement. A level you set cannot confirm the rule built from it, and never sits under a heading like "yours".
+   11.2. Reread the student's text for each row marked AWAY before the report, and name each one there on its own.
+   11.3. Paste the script's count lines into the report. A row it calls not read blocks the commit; a report sent before it is read lists it as not checked. `wrong` = fix the rule, or report the case as a known miss.
+12. A level rule drawn from one case: before coding it, name one contrast case that meets the rule's condition and should keep its level (made up if no real one exists). It moves too -> the condition is too wide.
+13. Say a case or a move was "checked", "inspected", "verified", "explained" or any equivalent only if it has a line 10 or a filled line 11 row saved in a file. A compaction summary is not evidence: reopen that file before repeating its verdict. No file: write the row from the student's text first.
 
 ## 1. Route each job, first match wins
 
@@ -122,4 +134,4 @@ Unbenched: <choices with no bench yet, and the minimal bench for each>
    2.5. Optimizer unavailable or empty report: stop and ask the user; never continue without it.
 3. Prompt examples stay general and domain-neutral; never send a case's own line as the target. A wording change is tested on the other judgments that read the same field and on other inputs.
 4. Run the tests (section 2, item 10) and the section 3 bench before the commit.
-5. Only edits that touch no Gemini prompt, model, thinking, schema or fallback chain skip this skill. A one-line wording fix the user dictates skips the optimizer.
+5. Only edits that touch no Gemini prompt, model, thinking, schema, fallback chain or code that sets a level skip this skill. A level rule in code skips the optimizer, never gate lines 10-13. A one-line wording fix the user dictates skips the optimizer.
