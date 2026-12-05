@@ -78,12 +78,13 @@ Answer these when you propose the run, not only before starting it. The user's "
 1. Thinking: set explicitly per call, job named beside it. Copy or split word for word: minimal; on a model that rejects minimal (HTTP 400): low, and state there is no equal floor. Model decides where an item ends: low. Every other job, lines from already-checked findings included: medium; low only where a bench shows medium under-returns or truncates at the output cap. (`GEMINI_3X_API_BEST_PRACTICES.md` 8)
 2. Misses persist at medium on a sound prompt -> one high try: 3 uncached runs of the failing case plus a control, kept only if it beats medium on all three (tie: keep the lower level). Still failing -> split into two medium calls. Never raise the level for flips, quote echo, or broken bans; fix the wording, narrow the call, or move the check to code. A ban ("never name X") can cause the invention it forbids: probe with and without it (section 3, item 1.1).
 3. Split (`GRADING_PIPELINE.md` G1.1, G1.2):
-   3.1. Each judgment check gets its own call. A second look or rescue that can turn a miss into a pass is a judgment, not extraction: one part per call, however short the prompt.
+   3.1. Each first-pass judgment check gets its own call. A second look or rescue that can turn a miss into a pass is a judgment, not extraction: one question's parts may share a call, never parts from different questions (benched on 2 cases, gemini-3.1-flash-lite, medium).
    3.2. Presence extraction may share one call (about 10, unbenched).
    3.3. A call that also writes prose carries at most 3-4 asks until benched.
    3.4. Also split when a call joins 3+ conditions in one verdict, bundles feedback with checks, or one check flips.
    3.5. Past about 6 calls per item, question each.
    3.6. Already split once: fix wording or route to code/Decisions (route 2.10) before splitting again.
+   3.7. A split that fixed a failure: report the grouping you benched and the cost in added calls; list any untried middle grouping (a smaller set of parts per call) under `Unbenched:`.
 4. Flaky output: narrower checks, code, or Decisions. Never voting, majority runs, or temperature. Delete `temperature`, `top_p`, `top_k`. (`GRADING_PIPELINE.md` G8; best practices 9.4)
 5. Schema: reasoning and quotes before the verdict; no model-computed counts or totals; an abstain path for thin input; an output cap on long output. (`GRADING_PIPELINE.md` schema essentials, G2, G9)
    5.1. Student or source text goes inside a labeled block, with the data-only instruction stated outside it; the prompt says to rely only on that text.
