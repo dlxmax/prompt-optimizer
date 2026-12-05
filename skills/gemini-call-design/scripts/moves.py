@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Evidence table for levels that moved between two grader runs.
 
-  moves.py init  OLD NEW -o ROWS [--ref REF]
+  moves.py init  OLD NEW -o ROWS [--ref REF] [--merge]
   moves.py check OLD NEW ROWS --rubric FILE --sources DIR --levels Excellent,Good,Fair,Poor
 
 OLD, NEW: {"case": {"criterion": "Level"}}
@@ -13,6 +13,8 @@ init writes one empty row per moved level. Fill each from the source text:
   quotes                  the student's words that decide it, copied (a list)
   verdict                 right | wrong (is NEW the right level? unclear: decide from the book behind the rubric)
   reason                  why those words meet one level and not the other
+init refuses an existing ROWS file; --merge rewrites it instead, keeping each filled row whose
+case, criterion, old and new level still match a move, and reports the rest as dropped.
 check recomputes the moves, so a deleted row still counts as not read.
 Exit 0 only when every move is read, none is wrong and every case was compared.
 """
@@ -123,6 +125,29 @@ def check(old, new, rows, rubric, sources, order):
     return report, len(read) == len(moved) and not count["wrong"] and not missing
 
 
+FILLED = ("rubric_old", "rubric_new", "quotes", "verdict", "reason")
+
+
+def merge(rows, prior):
+    """Carry filled fields from prior rows onto rows for the same move; return (rows, kept, dropped)."""
+    key = lambda r: (r.get("case"), r.get("criterion"), r.get("old"), r.get("new"))
+    filled = {key(r): r for r in prior if any(r.get(f) for f in FILLED)}
+    merged = [{**r, **{f: filled[key(r)].get(f, r[f]) for f in FILLED}} if key(r) in filled else r for r in rows]
+    current = {key(r) for r in rows}
+    dropped = sorted("/".join(map(str, k)) for k in filled if k not in current)
+    return merged, len(filled) - len(dropped), dropped
+
+
+def write_rows(path, rows, overwrite):
+    if not overwrite:
+        with open(path, "x", encoding="utf-8") as f:  # never overwrite filled rows
+            json.dump(rows, f, ensure_ascii=False, indent=1)
+        return
+    tmp = Path(f"{path}.tmp")
+    tmp.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -132,6 +157,7 @@ def main(argv=None):
         s.add_argument("new")
     i.add_argument("-o", "--out", required=True)
     i.add_argument("--ref")
+    i.add_argument("--merge", action="store_true", help="rewrite an existing ROWS file, keeping filled rows that still match")
     c.add_argument("rows")
     c.add_argument("--rubric", required=True)
     c.add_argument("--sources", required=True)
@@ -143,9 +169,14 @@ def main(argv=None):
             moved, missing = compare(old, new)
             ref = load(a.ref) if a.ref else {}
             rows = [new_row(k, v, ref) for k, v in sorted(moved.items())]
-            with open(a.out, "x", encoding="utf-8") as f:  # never overwrite filled rows
-                json.dump(rows, f, ensure_ascii=False, indent=1)
+            merging = a.merge and Path(a.out).exists()
+            kept, dropped = 0, []
+            if merging:
+                rows, kept, dropped = merge(rows, load(a.out))
+            write_rows(a.out, rows, merging)
             print(f"{len(rows)} moved, rows in {a.out}; {len(missing)} not compared")
+            if merging:
+                print(f"Merged: {kept} filled rows kept; dropped (no longer this move): {', '.join(dropped) or 'none'}")
             return 0
         rubric = Path(a.rubric).read_text(encoding="utf-8")
         order = [x.strip() for x in a.levels.split(",")]

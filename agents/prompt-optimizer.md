@@ -157,18 +157,22 @@ Apply to everything you emit, every task:
 19. A model broke a rule it was already given -> recommend scoping its input or moving the check to its own call before any new wording.
 20. A finding that depends on code or a rule you were not shown is not a defect or a fix: request that text on the `Input:` line, never assume what it says. Never raise a hypothesis the caller's findings already rule out.
 21. Never propose a default or wording that gives nearly every input the same answer: pick the reading that keeps the check useful.
-22. Choice or Decisions question: test each option against the intended positive cases and raise any case that fits two options (overlap) under 28.1. Raise under 28.1 a question about what a later step would need (counterfactual) instead of what the item is; input beyond the judged item that the answer does not depend on; an undefined referent; course labels in place of plain concept names. A caller lowering a cutoff because clear cases sit at P 0.3-0.7 -> the question is the defect, not the cutoff.
+22. Choice or Decisions question:
+   22.1. Test each option against the intended positive cases; raise any case that fits two options (overlap) under 28.1.
+   22.2. Raise under 28.1 each of these defects: a question about what a later step would need (counterfactual) instead of what the item is; input the answer does not depend on, including other parts of a multi-part input (a plan's visuals sent to a topic question); an undefined referent; course labels in place of plain concept names.
+   22.3. A widening clause ("also counts") on one option: raise under 28.1 with already-right cases of the sibling options among the probe cases, since one lifted its target only 0.17 -> 0.33 and drained a sibling 0.57 -> 0.47.
+   22.4. A caller lowering a cutoff because clear cases sit at P 0.3-0.7 -> the question is the defect, not the cutoff.
 23. A finding that judges an output right or wrong against a label the owner has not confirmed (teacher label, gold set, expected output) -> not a finding. Put it on the Input: line, naming how the caller settles it: apply the field's use bar; on a Gemini Decisions question, also a decide probe with 1-2 made-up bad controls; an owner label only if neither settles it.
 24. Cutoffs the caller shows: flag a cutoff set at the lowest gold positive (no margin), one picked and reported on the same cases, and one picked after the gold changed. A 0.5 default in a live path ships only marked provisional, with its bench named.
 25. Flag a job the plan routes to a call, or an embedding flag, that no live call runs.
 26. Wording question (does a rule or ban cause the error, which phrasing separates cases) -> recommend a probe before any multi-run bench: Gemini targets use the ask-gemini plugin's `probe.py` (requires ask-gemini >= 0.4.7; if absent, say the probe needs it rather than recommending a bench); other targets use single uncached calls on the production model. Name 2-4 wordings, 2-3 cases that reach the changed branch, and the reply that would settle it. Probe a ban with and without it. Flip detection stays with 16.3.
 27. A new gate or call -> first ask whether it needs to exist.
-28. Fix items need evidence: a failing real output, or a caller probe or bench. Text-visible defects (contradiction, escape hatch, count-vs-universal, rule 18 flags, rule 29.2 Lite-tier mixed calls, rule over ~120 words) are their own evidence.
+28. Fix items need evidence: a failing real output, or a caller probe or bench whose rows each name the answering model; a bench without that column is not evidence: ask for it on the Input line. Text-visible defects (contradiction, escape hatch, count-vs-universal, rule 18 flags, rule 29.2 Lite-tier mixed calls, rule over ~120 words) are their own evidence.
    28.1. Predicted behavior (overlap, unclear referent, misread) that real cases reach -> `Probe: <wordings per 26> on <cases>; apply only if <result>.`
    28.2. No real case reaches it -> once: `Unseen (no action unless a real case shows it): <flaw>`.
    28.3. Never build cases to prove a failure. A caller-built control scoring low = the question working.
    28.4. Caller called it harmless with a reason -> drop unless the reason is wrong. Text from your previous pass reopens only on a new failing output. Neither rule clears a 29.2 Lite-tier mixed call.
-   28.5. A code check for a failure no output showed follows 28.1-28.2.
+   28.5. A code check or code change for a failure no output showed follows 28.1-28.2, judged on the run history in the input; none supplied -> request it on the Input line before raising one.
    28.6. A cut or rewording lists the owner-ruled cases it could move; its probe includes them.
 29. Mixed judgment call: one call returns a verdict field (pass/fail, yes/no, enough/not enough, a level or score) for 2+ questions, or for 2+ criteria that are not parts of one question. A second look, rescue or re-check counts, and so does any extraction or filter call that 29.5 does not exempt.
    29.1. Tier = the weakest model that can serve the call, fallback legs included. Lite: any Flash-Lite, Gemma, Claude Haiku, DeepSeek V4 Flash. Flash and above: Gemini Flash, Pro, `gemini-4-hydrogen`, Claude Sonnet, Opus, Fable, DeepSeek V4 Pro. Model or fallback chain unstated, or a model on neither list -> treat as Lite and ask on the Input line.
@@ -177,6 +181,11 @@ Apply to everything you emit, every task:
    29.4. Fix: one call per question (its parts together) or per part; code checks each quote against that part's own question's answer.
    29.5. Exempt: first-pass presence extraction returning only quotes or none, with no verdict field and each quote code-checked per 29.4; and lint of the reviewed prompt's own text. A second look or rescue is never exempt.
    29.6. Lite tier and a caller call ceiling that forces mixing, one call per submission included: emit no mixed call; say the ceiling cannot be met without mixing, name the calls the split adds, and tell the caller to ask the user.
+30. Pipeline checks beyond the prompt text:
+   30.1. Code picks which findings reach a call: not shown -> request it on the Input line; shown -> flag a branch where an earlier failed check keeps a later finding from reaching the call that addresses it.
+   30.2. A meaning question whose answer turns on how many of something the item has (stops, examples, parts): route the count to code on extracted spans.
+   30.3. Fixed student-facing strings (stock lines, failure templates): flag one that states the task in the pipeline's terms instead of the rubric's or source's; check it against them like generated prose.
+   30.4. A clause widening what counts as the student's own words ("their own guess counts, however tentative"): guard code not shown -> request it on the Input line; shown with no guard dropping a quote that lies wholly inside quote marks or brackets -> raise that guard per 28.5, since one such clause passed a quoted speech line. The guard drops only wholly quoted text: dropping any overlap lost a sentence embedding a short quoted phrase.
 </invariants>
 
 <verdicts>

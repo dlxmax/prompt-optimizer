@@ -68,6 +68,19 @@ class Moves(unittest.TestCase):
         self.assertEqual(len(json.loads((self.dir / "rows").read_text())), 1)
         self.assertEqual(moves.main(args), 2)
 
+    def test_merge_keeps_matching_filled_rows(self):
+        for name, data in (("o", {**OLD, "c": {"D": "Poor"}}), ("n", {**NEW, "c": {"D": "Fair"}})):
+            (self.dir / name).write_text(json.dumps(data))
+        rows = self.dir / "rows"
+        stale = {**self.row(case="c", old="Poor", new="Good"), "criterion": "D"}
+        rows.write_text(json.dumps([self.row(), stale]))
+        args = ["init", str(self.dir / "o"), str(self.dir / "n"), "-o", str(rows), "--merge"]
+        self.assertEqual(moves.main(args), 0)
+        out = {r["case"]: r for r in json.loads(rows.read_text())}
+        self.assertEqual(out["a"]["verdict"], "right")
+        self.assertEqual(out["c"]["verdict"], "")
+        self.assertEqual((out["c"]["old"], out["c"]["new"]), ("Poor", "Fair"))
+
 
 if __name__ == "__main__":
     unittest.main()

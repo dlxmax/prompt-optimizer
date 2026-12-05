@@ -25,7 +25,16 @@ is loaded with this file. F1, F2, F4, F5, F6, F7, F9 always apply. AUTHOR from a
 `<rubric>` spec: an element the spec leaves open is `[N/A: not yet specified]`,
 never `[x]`.
 
-F1. **PQS structure.** Praise -> Question -> Suggest, that order. Praise names one concrete element, anchored to a quote or specific move in the submission, then its effect ("said what it did", not "was good"). Question names the single biggest gap, not a list. Suggest gives one concrete next step as a soft imperative ("Try..."): student-facing wording, not a directive to the model, so invariant 1's escape-hatch scan does not fire on it. Full marks -> drop Question and Suggest, Praise alone. No submission or zero score -> stock line, never an attempted PQS: one caller-supplied fixed literal, byte-identical every time so code can assert equality (invariant 2). "Say something supportive when there is nothing to grade" is not a stock line.
+F1. **PQS structure.** Praise -> Question -> Suggest, that order.
+   F1.1. Praise:
+      F1.1.1. Name one concrete element, anchored to a quote or specific move in the submission, then its effect ("said what it did", not "was good").
+      F1.1.2. Treat a part already present as praise, never advice ("you can use X" when X is in the work). Code passes the writing call the present parts marked done; flag a feedback call that lacks that list.
+   F1.2. Question names the single biggest gap, not a list.
+   F1.3. Suggest:
+      F1.3.1. Give one concrete next step as a soft imperative ("Try..."): student-facing wording, not a directive to the model, so invariant 1's escape-hatch scan does not fire on it.
+      F1.3.2. Name what is missing and never supply it: no ready-made line, example or chosen item (a visual, a topic) for any part the student must produce, since a ban on one kind ("picked visuals") did not stop a written gift line.
+   F1.4. Full marks -> drop Question and Suggest, Praise alone.
+   F1.5. No submission or zero score -> stock line, never an attempted PQS: one caller-supplied fixed literal, byte-identical every time so code can assert equality (invariant 2). "Say something supportive when there is nothing to grade" is not a stock line.
 
 F2. **Ghost-guard grounding.** Prompt requires verifying a strength actually present (Praise) or a gap actually absent (Suggest) before naming it; never invented. Presence-AND-absence grounding, broader than a quote requirement, which covers presence only. Absence claims need their own verification step, scored under F3, not restated here; F2 owns the presence side and the pre-gate. Prose alone does not hold when scaffold dwarfs submission: route thin or empty submissions to F1's stock line via a sufficiency pre-gate (`GRADING_PIPELINE.md` artifact 4, step 0), else praise gets assembled from the prompt's own vocabulary.
 
