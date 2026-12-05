@@ -91,7 +91,7 @@ the nearest level the target accepts, valid on every model in the chain. `low`, 
 8.1. Name a level per call, never a token budget: budgets collapse onto the same level.
 8.2. Start from the call's job; name the job beside the level:
    8.2.1. Copy or split word for word: minimal. The model decides where an item ends: low.
-   8.2.2. One yes/no check against a definition, or a shared presence-check call (`GRADING_PIPELINE.md` G1.2): medium.
+   8.2.2. One yes/no check against a definition, or a shared presence-check call (`GRADING_PIPELINE.md` G1.2.2): medium.
    8.2.3. Lines written from already-checked findings: medium. Low only where an 8.3 bench shows medium under-returns or truncates at the output cap; planning and comment writers flipped at low, and negations flipped when simplifying at low.
    8.2.4. One verdict over the whole text: medium; high only after an 8.3 bench shows medium misses.
    8.2.5. Long structured output matching no job above: medium.
@@ -113,7 +113,7 @@ Task-by-task results: `GEMINI_3X_MODEL_CHOICE.md`.
 9.5. **A single clean benchmark run is the upper tail of variance**, not a stable baseline, at default sampling. Treat one clean result as optimistic; recommend a small multi-run check before declaring a winner, especially on a close call. Accept a prompt change only on uncached reruns: the failing cases fixed in 3 of 3 runs and one already-right control unchanged. Record a config hash per run; differences between runs that followed prompt or code edits are edits, not noise.
 9.6. **A same-family "gold standard" inflates agreement.** Same-family labels and grading agree near-perfectly and drop against independent ground truth. Prefer independent ground truth over another LLM's opinion.
 9.7. **Fallback direction.** Never fall back from a Flash model to a Lite model: the fallback answers a harder call with a weaker model, unseen. Drop retired models from every chain.
-9.8. **Pin only on shown failure.** Pin a call to a stronger model only with a failure shown on the weaker one, and write the reason beside the pin (example: a model counted a speaker's past belief as the listeners').
+9.8. **Pin only on shown failure.** Pin a call to a stronger model only with a failure shown on the weaker one after splitting the call (a bundled call's load can look like a model gap), and write the reason beside the pin (example: a model counted a speaker's past belief as the listeners').
 9.9. **Hard tier.** When Flash-Lite and the Decisions API both fail an extremely hard judgment, one medium call to `gemini-4-hydrogen` bundling 2-3 related judgments. Not benched on a final grading path; mark it unbenched. Limits: 10.5.
 
 ## 10. Quota and rate-limit behavior the hosted docs don't cover

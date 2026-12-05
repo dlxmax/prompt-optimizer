@@ -38,7 +38,11 @@ Answer these when you propose the run, not only before starting it. The user's "
 
 ## 1. Route each job, first match wins
 
-1. Countable, arithmetic, substring, date, set, regex, dedup, empty or junk input, band or total from check answers: **code**. Skip the call on empty input; code verifies quotes (case and punctuation normalised, then substring) and drops misses. A copy field has three states: none, verified text, unverified; unverified never reads as none. Positions (earliest, first, share of words), counts, shortest or longest, and levels are code on verified spans. A model asked for "the shortest" weighs meaning over length. (`GRADING_PIPELINE.md` G1.3, G1.4, G2)
+1. Countable, arithmetic, substring, date, set, regex, dedup, empty or junk input, band or total from check answers: **code**. (`GRADING_PIPELINE.md` G1.3, G1.4, G2)
+   1.1. Skip the call on empty input.
+   1.2. Code verifies each quote: normalise case and punctuation, then require a substring of the part's own source span, never the whole document. An unmatched quote is dropped, and a pass that rested on it does not stand.
+   1.3. A copy field has three states: none, verified text, unverified; unverified never reads as none.
+   1.4. Positions (earliest, first, share of words), counts, shortest or longest, and levels are code on verified spans: a model asked for "the shortest" weighs meaning over length.
 2. Output is a level or a choice with no text, or the same answer on rerun matters (regrades, appeals), or a generating call over-flags: **Decisions API** (`gemini-decision-1`). Offload every such judgment here before a generating call. First ask whether a generating call should run at all: a Decisions gate on its input often removes the error. A job comparing two texts checks route 3 first. (`GEMINI_DECISIONS.md`)
    2.1. Not for: countable parts, originality or AI authorship, feedback text or quotes, "said before the stop point vs only after it". Exempt items that assert nothing (opinion questions) in code first.
    2.2. Question design:
@@ -59,6 +63,7 @@ Answer these when you propose the run, not only before starting it. The user's "
    2.7. A generator receiving input it should not: route upstream with a Decisions question before building downstream rules or re-calls to repair its output.
    2.8. Shortest restatement that keeps the meaning: lite writes 3-4 versions of different lengths; Decisions asks keep/lose per version, source included; code takes the shortest kept.
    2.9. A Decisions request carries model, input and questions only: the thinking rules in section 2 apply to generating calls.
+   2.10. A generating check that flips (verdict changes across uncached runs of the same input) on every model in the chain after two wordings, while a Decisions question on the same part matches the label checked per gate line 10: code takes the Decisions answer for that part and drops the check from the generator. No third wording.
 3. Similarity across sources: copying and reuse, draft-to-final change, retrieving nearest examples or slides, duplicates across lessons, grouping by theme: **embeddings**. (`GEMINI_EMBEDDINGS.md`)
    3.1. Not for: quality level, AI detection, grounding, top-k evidence pruning, "same question?" inside one topic. Similarity finds the same topic, not whether a passage states the fact: claim support is Decisions on the whole source.
    3.2. Bench each model and task type separately; one that collapses (cosines near 0 for every pair) is a setup fault, not a cutoff. A flag listed in the plan ships wired into the run with its bench, or is listed under `Unbenched:` as not wired.
@@ -72,7 +77,13 @@ Answer these when you propose the run, not only before starting it. The user's "
 
 1. Thinking: set explicitly per call, job named beside it. Copy or split word for word: minimal; on a model that rejects minimal (HTTP 400): low, and state there is no equal floor. Model decides where an item ends: low. Every other job, lines from already-checked findings included: medium; low only where a bench shows medium under-returns or truncates at the output cap. (`GEMINI_3X_API_BEST_PRACTICES.md` 8)
 2. Misses persist at medium on a sound prompt -> one high try: 3 uncached runs of the failing case plus a control, kept only if it beats medium on all three (tie: keep the lower level). Still failing -> split into two medium calls. Never raise the level for flips, quote echo, or broken bans; fix the wording, narrow the call, or move the check to code. A ban ("never name X") can cause the invention it forbids: probe with and without it (section 3, item 1.1).
-3. Split: each judgment check gets its own call; presence extraction may share one call (about 10, unbenched); a call that also writes prose carries at most 3-4 asks until benched. Also split when a call joins 3+ conditions in one verdict, bundles feedback with checks, or one check flips. Past about 6 calls per item, question each. Already split once: fix wording or route to code/Decisions before splitting again. (`GRADING_PIPELINE.md` G1.1, G1.2)
+3. Split (`GRADING_PIPELINE.md` G1.1, G1.2):
+   3.1. Each judgment check gets its own call. A second look or rescue that can turn a miss into a pass is a judgment, not extraction: one part per call, however short the prompt.
+   3.2. Presence extraction may share one call (about 10, unbenched).
+   3.3. A call that also writes prose carries at most 3-4 asks until benched.
+   3.4. Also split when a call joins 3+ conditions in one verdict, bundles feedback with checks, or one check flips.
+   3.5. Past about 6 calls per item, question each.
+   3.6. Already split once: fix wording or route to code/Decisions (route 2.10) before splitting again.
 4. Flaky output: narrower checks, code, or Decisions. Never voting, majority runs, or temperature. Delete `temperature`, `top_p`, `top_k`. (`GRADING_PIPELINE.md` G8; best practices 9.4)
 5. Schema: reasoning and quotes before the verdict; no model-computed counts or totals; an abstain path for thin input; an output cap on long output. (`GRADING_PIPELINE.md` schema essentials, G2, G9)
    5.1. Student or source text goes inside a labeled block, with the data-only instruction stated outside it; the prompt says to rely only on that text.
@@ -82,7 +93,7 @@ Answer these when you propose the run, not only before starting it. The user's "
    6.1. Never a Lite model after a Flash model; no retired models. (best practices 9.7)
    6.2. Thinking level valid on every leg; log which model answered, for every call class, Decisions included.
    6.3. Model ids and levels from the Gemini docs MCP, not memory.
-   6.4. Pin a call to a stronger model only after a shown failure on the weaker one; write the reason beside the pin.
+   6.4. A failure only the older or weaker leg shows: rerun it on that leg with the call split first, since the stronger model can hide a bundled call's load, then reworded, then with more thinking. Pin the call to the stronger model or drop the leg only after benching every leg on the split call; write the reason beside the pin.
 7. Failure policy: every added check states what a failed or unparseable reply does, including a bad value inside a parsed reply. A failed check keeps the line and reports it; a failed guard on a branch that unlocks content (praise, coaching) takes the closed branch. A slip code finds gets one uncached retry; keep and report the second, except on a content-unlocking branch, which takes the closed branch (an unverified praise line becomes simple praise, `FEEDBACK_GENERATION.md` F11). A level-producing call that still fails after its one retry routes to the pipeline's non-score outcome (human review), never a guessed level. Sibling checks share one policy. A Decisions sidecar that fails as a whole falls back to lite and says so in the review; one failed per-item check keeps the item and reports it.
 8. Routing: route a job by an explicit setting, not a name substring. A job that cannot grade a path refuses; it never falls back to a generic prompt.
 9. Length: name the task ("a shortened version", "the gist", "in a few words"), not a word count or "drop words": on Flash-Lite counts give fragments and caps drift in meaning. "Summary" runs longer than "shortened version".
