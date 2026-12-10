@@ -77,3 +77,60 @@ def test_sized_dialog_passes():
 def test_other_tools_pass():
     assert rs.decide({"hook_event_name": "PreToolUse", "tool_name": "Bash",
                       "tool_input": {"command": "echo run the 108-call test?"}}) is None
+
+
+# 2026-12-10: the gate lines were present, but a 20-speech commit replay was labeled 1.3 with a known miss open.
+REPLAY_AS_WIDEN = ("Stage: 1.3, about 190 calls (about 40 Lite and 150 Decisions).\n"
+                   "Probe settles it: no - the commit check needs a whole-grader replay of at least 20 stored speeches.\n"
+                   "More than 3 cases: a 2-3 student run won't do, so a lower stage won't do.\n\n"
+                   "Run the 20-speech replay (about 190 calls), then commit the grader?")
+
+
+def test_whole_set_replay_labeled_widen_goes_back():
+    out = _block(REPLAY_AS_WIDEN)
+    assert "20 cases labeled stage 1.3" in out["reason"]
+    assert "Open known misses" in out["reason"]
+
+
+def test_commit_replay_with_an_open_known_miss_goes_back():
+    text = REPLAY_AS_WIDEN.replace("Stage: 1.3", "Stage: 1.5").replace(
+        "\n\nRun", "\nOpen known misses: 1 (Abigel's credits).\n\nRun")
+    out = _block(text)
+    assert "1 open known misses" in out["reason"]
+    assert "labeled stage" not in out["reason"]
+
+
+def test_commit_replay_with_no_open_misses_passes():
+    text = REPLAY_AS_WIDEN.replace("Stage: 1.3", "Stage: 1.5").replace(
+        "\n\nRun", "\nOpen known misses: 0.\n\nRun")
+    assert _block(text) is None
+
+
+def test_commit_replay_with_an_approved_miss_passes():
+    text = REPLAY_AS_WIDEN.replace("Stage: 1.3", "Stage: 1.5").replace(
+        "\n\nRun", "\nOpen known misses: 1, shipping approved by Max 2026-12-10 (\"ship it\").\n\nRun")
+    assert _block(text) is None
+
+
+def test_branch_bench_over_three_cases_goes_back():
+    text = ("Stage: 1.2, 38 calls.\nProbe settles it: no - code path.\nA lower stage won't do: interaction.\n"
+            "Run the branch bench on 6 Wed students?")
+    assert "stage 1.2 on 6 cases" in _block(text)["reason"]
+
+
+def test_probe_with_controls_passes():
+    text = ("Stage: 1.1, 6 calls.\nProbe settles it: yes - wording.\n"
+            "Run the probe on 4 cases (2 students, 2 made-up controls)?")
+    assert _block(text) is None
+
+
+# 2026-12-10: a reply asking to change "the run-size hook", with a withdrawn 190-call replay mentioned above it.
+def test_question_about_the_run_size_hook_is_no_run():
+    text = ("No run is proposed. The run-size hook fired because the message mentioned the 190-call replay I've "
+            "already withdrawn.\n\nMake the two changes to the run-size hook and the skill, plus a test for the "
+            "false trigger?")
+    assert _block(text) is None
+
+
+def test_replay_verb_counts_as_a_run():
+    assert _block("That is 40 Lite and 150 Decisions calls.\n\nReplay the 20 stored speeches?")["decision"] == "block"

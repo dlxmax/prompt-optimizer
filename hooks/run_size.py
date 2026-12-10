@@ -6,6 +6,10 @@ gemini-call-design section 0 lines 1-3 and section 3: a run is proposed with `St
 (1.1) is 1 run on 2-3 cases per wording. On 2026-12-10 a reply proposed 60 and then 108 Decisions calls for
 one question's wording, because a reviewer said to probe "every speech"; the gate lines were never written.
 
+On 2026-12-10 a reply also proposed a 20-speech commit replay labeled "Stage: 1.3" while a known miss was
+still open (the lines were there, the stage was wrong), and a later reply asking to change "the run-size hook"
+was sent back for a 190-call count it only mentioned as withdrawn.
+
 Reads the hook JSON on stdin; prints {"decision": "block", "reason": ...} once. The next stop always passes.
 """
 import json
@@ -17,9 +21,16 @@ CALLS = re.compile(r"\b(\d{1,4})(?:[- ](?:more |new |extra )?(?:Decisions|lite|F
                    r"probe|span[- ]copy|uncached))?[- ]calls?\b", re.I)
 TOTAL = re.compile(r"\b(\d{1,4}) (?:calls )?(?:in all|total)\b|\btotal(?: of)? (\d{1,4})\b", re.I)
 # A reply that asks to start or proposes a run, not one reporting a finished run.
-ASKS = re.compile(r"\b(?:run|start|launch|bench|probe|test)\b[^?\n]{0,200}\?|\bshall I run\b|\bproceed\b[^?\n]{0,80}\?",
-                  re.I)
-STAGE = re.compile(r"Stage:\s*1\.([1-5])\s*,\s*(\d{1,4})\s*calls", re.I)
+# The verb must stand alone ("run-size hook" is no run) and not be a noun after an article ("a test").
+ASKS = re.compile(r"(?<![-\w])(?<!\ba )(?<!\bthe )(?:run|start|launch|bench|probe|test|replay|rerun|regrade)(?![-\w])"
+                  r"[^?\n]{0,200}\?|\bshall I run\b|\bproceed\b[^?\n]{0,80}\?", re.I)
+# "20 stored speeches", "15 Wed speeches", "a 20-speech replay", "4 students"
+CASES = re.compile(r"\b(\d{1,3})(?:[- ](?:speech|student|case|transcript)s?\b|(?: [A-Za-z]+)? "
+                   r"(?:speeches|students|cases|transcripts)\b)", re.I)
+MISSES = re.compile(r"Open known misses:\s*(\d+)(.*)", re.I)
+STAGE_CASES = {"1": 5, "2": 3}   # 1.1: 2-3 cases + 1-2 made-up controls; 1.2: 2-3 cases
+WHOLE = 20              # a commit replay (grade_gate) or whole-set run
+STAGE = re.compile(r"Stage:\s*1\.([1-5])\s*,\s*(?:about |roughly |~)?(\d{1,4})\s*calls", re.I)
 SETTLES = re.compile(r"Probe settles it:\s*(?:yes|no)\b", re.I)
 LOWER = re.compile(r"lower stage won'?t do", re.I)
 PROBE_MAX = 12   # 1.1: up to 4 wordings x 3 cases, 1 run
@@ -44,6 +55,33 @@ def _calls(text):
     return max(found) if found else 0
 
 
+def _cases(text):
+    found = [int(n) for n in CASES.findall(text)]
+    return max(found) if found else 0
+
+
+def _case_faults(text, stage):
+    """Stage label against the case count; a whole-set replay names its open known misses."""
+    cases, out = _cases(text), []
+    cap = STAGE_CASES.get(stage.group(1)) if stage else None
+    if cap and cases > cap:
+        name = "a probe is 2-3 cases plus 1-2 controls" if stage.group(1) == "1" else "a branch bench is 2-3 cases"
+        out.append(f"- stage 1.{stage.group(1)} on {cases} cases: {name}")
+    if cases >= WHOLE:
+        if stage and stage.group(1) in "1234":
+            out.append(f"- {cases} cases labeled stage 1.{stage.group(1)}: 1.3 is the remaining known misses plus one "
+                       "already-right case; a whole-set replay (the commit check's, or the owner's ask) is "
+                       "`Stage: 1.5` and runs once, last")
+        misses = MISSES.search(text)
+        if not misses:
+            out.append("- a whole-set replay with no `Open known misses: <n>` line (known misses on the changed "
+                       "text, fixed or not)")
+        elif int(misses.group(1)) and "approved" not in misses.group(2).lower():
+            out.append(f"- {misses.group(1)} open known misses: fix them (or get the owner's OK to ship them, "
+                       "quoted) before the commit replay, so it runs once")
+    return out
+
+
 def faults(text):
     """Faults in a run proposal; [] when the text proposes no run or sizes it by the stages."""
     if not ASKS.search(text):
@@ -62,6 +100,7 @@ def faults(text):
                    "(2-3 cases x 2-4 wordings, 1 run)")
     if n > 20 and not LOWER.search(text):
         out.append(f"- {n} calls with no line on why a lower stage won't do")
+    out += _case_faults(text, stage)
     return n, out
 
 

@@ -18,6 +18,7 @@ Lines 6-13 cover every text the user sees, notes sent mid-turn included. Answer 
    3.1. A reviewer's or optimizer's scope ("probe every speech", "all paths") names what to test, never the size: take 2-3 cases from it that reach the changed text, say so, and leave the rest to 1.3 after the branch bench (2026-12-10: "probe every Wed speech" became a 60- then 108-call proposal for one question's wording).
 4. Cutoff change -> 2.3.4 first.
 5. After a PASS: name the next stage, or the user says stop. No restart or ship while a known miss hasn't seen the change.
+   5.1. A commit check's replay of the whole set (20+ stored cases) is `Stage: 1.5`, runs once, last: after 1.3 and after every known miss on the changed text is fixed or the owner approved shipping it (quoted). The proposal carries `Open known misses: <n>`; the `run_size.py` hook sends back one labeled 1.1-1.4 or with an open miss (2026-12-10: a 20-speech replay labeled 1.3 was proposed with Abigel's credit miss still open, so a second replay would follow the fix).
 6. Before proposing a fix or fix run: `Miss by the use bar: yes/no - <reason>.` Name the field's use and bar (student feedback line: false, patently wrong or unreadable; else passes). Judge only the output code keeps. "Awkward" or "loses detail" is no miss unless the owner labeled it: one line max, no probe, no fix.
 7. Never ask the owner for a level, mid-band included: settle it by 10.6. Before asking for any other label or a cutoff: line 6, then the 2.3.5 controls probe; ask only if both leave it open. Owner labels, once they exist, set thresholds (2.3.1) and ground truth (3.5); their absence never blocks a run or cutoff, nor keeps a cutoff provisional.
 8. Within section 3 item 3 (any Lite or Decisions run, up to 5 Flash calls): start, no ask. A staged, unposted write after a cache snapshot is reversible: no ask.
@@ -131,7 +132,7 @@ Lines 6-13 cover every text the user sees, notes sent mid-turn included. Answer 
    1.3. Widen: 1 run on the remaining known misses reaching the changed text, plus one already-right case. A sub-job's wording: `probe.py` on those inputs; the full prompt only to test interaction with the rest of the prompt or code.
    1.3.1. Then one full-prompt run on one case for code and placeholder interactions (a bare reply filled into a template): after the probe, never instead.
    1.4. Flip check: 3 uncached runs, only on suspected flippers (differs from an earlier run of the case, or a known flip).
-   1.5. Final confirmation: whole set x 3, only when the teacher asks; never the first bench.
+   1.5. Final confirmation: whole set x 3, only when the teacher asks; never the first bench. A commit check's whole-set replay (1 run) is also 1.5, per gate line 5.1.
    1.6. Runs one at a time, never parallel: launched calls can't be killed, so the user can't cut the bench down.
    1.7. Scope: 1.2-1.4 use only cases reading the changed text. A shared system instruction or unbranched rule reaches every case: pick from all. Add one off-branch case to catch leaks.
    1.8. Before any bench, state its stage (1.1-1.5) and call count.
