@@ -14,7 +14,8 @@ Needs ask-gemini (dlxmax/ask-gemini) >= 0.4.7 for `probe.py` (`generate`/`decide
 Lines 6-13 cover every text the user sees, notes sent mid-turn included. Answer when proposing, not only when starting. "Yes, check those" approves the check, not the route: re-answer line 2 before running.
 1. `Stage: <1.1-1.5>, <n> calls.`
 2. `Probe settles it: yes/no - <reason>.` yes -> `probe.py` only. no names: rule interaction with the rest of the prompt, placeholder fill, or a code path. Line 1 does not answer line 2.
-3. More than 3 cases -> one line on why a lower stage won't do. No line, no run.
+3. More than 3 cases -> one line on why a lower stage won't do. No line, no run. Write lines 1-3 into the proposal itself, before the question to the user; the `run_size.py` Stop hook sends back a run proposal without them.
+   3.1. A reviewer's or optimizer's scope ("probe every speech", "all paths") names what to test, never the size: take 2-3 cases from it that reach the changed text, say so, and leave the rest to 1.3 after the branch bench (2026-12-10: "probe every Wed speech" became a 60- then 108-call proposal for one question's wording).
 4. Cutoff change -> 2.3.4 first.
 5. After a PASS: name the next stage, or the user says stop. No restart or ship while a known miss hasn't seen the change.
 6. Before proposing a fix or fix run: `Miss by the use bar: yes/no - <reason>.` Name the field's use and bar (student feedback line: false, patently wrong or unreadable; else passes). Judge only the output code keeps. "Awkward" or "loses detail" is no miss unless the owner labeled it: one line max, no probe, no fix.

@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Claude Code Stop hook: a reply that proposes or asks to start an LLM run must size it by the stages.
+
+gemini-call-design section 0 lines 1-3 and section 3: a run is proposed with `Stage: <1.1-1.5>, <n> calls.`,
+`Probe settles it: yes/no - <reason>.`, and, past 3 cases, a line on why a lower stage won't do. A probe
+(1.1) is 1 run on 2-3 cases per wording. On 2026-12-10 a reply proposed 60 and then 108 Decisions calls for
+one question's wording, because a reviewer said to probe "every speech"; the gate lines were never written.
+
+Reads the hook JSON on stdin; prints {"decision": "block", "reason": ...} once. The next stop always passes.
+"""
+import json
+import re
+import sys
+
+# "48 Decisions calls", "a 60-call test", "12 lite calls", "108 in all"
+CALLS = re.compile(r"\b(\d{1,4})(?:[- ](?:more |new |extra )?(?:Decisions|lite|Flash(?:-Lite)?|Gemini|LLM|model|"
+                   r"probe|span[- ]copy|uncached))?[- ]calls?\b", re.I)
+TOTAL = re.compile(r"\b(\d{1,4}) (?:calls )?(?:in all|total)\b|\btotal(?: of)? (\d{1,4})\b", re.I)
+# A reply that asks to start or proposes a run, not one reporting a finished run.
+ASKS = re.compile(r"\b(?:run|start|launch|bench|probe|test)\b[^?\n]{0,200}\?|\bshall I run\b|\bproceed\b[^?\n]{0,80}\?",
+                  re.I)
+STAGE = re.compile(r"Stage:\s*1\.([1-5])\s*,\s*(\d{1,4})\s*calls", re.I)
+SETTLES = re.compile(r"Probe settles it:\s*(?:yes|no)\b", re.I)
+LOWER = re.compile(r"lower stage won'?t do", re.I)
+PROBE_MAX = 12   # 1.1: up to 4 wordings x 3 cases, 1 run
+SMALL = 6        # under this, no gate lines needed (one or two probe calls)
+
+REASON = """Your reply proposes or asks to start an LLM run ({n} calls) without sizing it by gemini-call-design:
+{faults}
+Rewrite the proposal. Put the gate lines in the reply itself:
+  Stage: <1.1-1.5>, <n> calls.
+  Probe settles it: yes/no - <reason>.
+  (more than 3 cases) <why a lower stage won't do>.
+A probe (1.1) is 1 run on 2-3 cases that reach the changed text, per wording; widening (1.3) comes only after
+a branch bench (1.2) read its outputs. A reviewer's or optimizer's "probe every case" sets what to test, not
+how many: shrink it to the stage and say so. Stop sends back once; a question dialog is refused until it carries the lines."""
+
+
+def _calls(text):
+    totals = [int(a or b) for a, b in TOTAL.findall(text)]
+    if totals:
+        return max(totals)
+    found = [int(n) for n in CALLS.findall(text)]
+    return max(found) if found else 0
+
+
+def faults(text):
+    """Faults in a run proposal; [] when the text proposes no run or sizes it by the stages."""
+    if not ASKS.search(text):
+        return 0, []
+    n = _calls(text)
+    if n < SMALL:
+        return n, []
+    out = []
+    stage = STAGE.search(text)
+    if not stage:
+        out.append("- no `Stage: <1.1-1.5>, <n> calls.` line")
+    if not SETTLES.search(text):
+        out.append("- no `Probe settles it: yes/no - <reason>.` line")
+    if stage and stage.group(1) == "1" and int(stage.group(2)) > PROBE_MAX:
+        out.append(f"- stage 1.1 at {stage.group(2)} calls: a probe is at most {PROBE_MAX} "
+                   "(2-3 cases x 2-4 wordings, 1 run)")
+    if n > 20 and not LOWER.search(text):
+        out.append(f"- {n} calls with no line on why a lower stage won't do")
+    return n, out
+
+
+def _question_text(tool_input):
+    """AskUserQuestion: the questions and their options, as one proposal."""
+    parts = []
+    for q in (tool_input or {}).get("questions") or []:
+        parts.append(f"{q.get('question', '')}")
+        parts += [f"{o.get('label', '')}: {o.get('description', '')}" for o in q.get("options") or []]
+    return "\n".join(parts)
+
+
+def decide(event):
+    """Stop: block the reply once. PreToolUse on AskUserQuestion: deny the dialog (a run asked there skips Stop)."""
+    if event.get("hook_event_name") == "PreToolUse":
+        if event.get("tool_name") != "AskUserQuestion":
+            return None
+        n, found = faults(_question_text(event.get("tool_input")))
+        if not found:
+            return None
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                       "permissionDecisionReason": REASON.format(n=n, faults="\n".join(found))}}
+    if event.get("stop_hook_active"):
+        return None
+    n, found = faults(event.get("last_assistant_message") or "")
+    if not found:
+        return None
+    return {"decision": "block", "reason": REASON.format(n=n, faults="\n".join(found))}
+
+
+if __name__ == "__main__":
+    try:
+        out = decide(json.load(sys.stdin))
+    except ValueError as e:
+        print(f"run_size: bad hook input: {e}", file=sys.stderr)
+        sys.exit(1)  # shown to the user, does not block
+    if out:
+        print(json.dumps(out, ensure_ascii=False))
