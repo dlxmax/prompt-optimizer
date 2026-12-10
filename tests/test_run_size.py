@@ -134,3 +134,20 @@ def test_question_about_the_run_size_hook_is_no_run():
 
 def test_replay_verb_counts_as_a_run():
     assert _block("That is 40 Lite and 150 Decisions calls.\n\nReplay the 20 stored speeches?")["decision"] == "block"
+
+
+def test_no_stage_decisions_run_asked_as_a_question_is_sent_back():
+    ask = ("Stage: 1.5, about 80 calls.\nProbe settles it: no - the commit check needs the whole grader.\n"
+           "More than 3 cases: the commit check needs 20; a lower stage won't do.\nOpen known misses: 0.\n\n"
+           "Run the 20-speech commit check now (about 80 calls, nothing staged)?")
+    n, found = rs.faults(ask)
+    assert any("start it without asking" in f for f in found)
+    started = ask.replace("Run the 20-speech commit check now (about 80 calls, nothing staged)?",
+                          "Starting the 20-speech replay now (nothing staged). Shall I run more?")
+    assert not any("start it without asking" in f for f in rs.faults(started.replace("Shall I run more?", ""))[1])
+
+
+def test_flash_run_may_still_be_asked():
+    ask = ("Stage: 1.3, 30 calls.\nProbe settles it: no - placeholder fill.\n"
+           "Run the 30 Flash calls on 3 cases (nothing staged)?")
+    assert not any("start it without asking" in f for f in rs.faults(ask)[1])

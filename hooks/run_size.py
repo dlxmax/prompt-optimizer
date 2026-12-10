@@ -33,6 +33,12 @@ WHOLE = 20              # a commit replay (grade_gate) or whole-set run
 STAGE = re.compile(r"Stage:\s*1\.([1-5])\s*,\s*(?:about |roughly |~)?(\d{1,4})\s*calls", re.I)
 SETTLES = re.compile(r"Probe settles it:\s*(?:yes|no)\b", re.I)
 LOWER = re.compile(r"lower stage won'?t do", re.I)
+# A Lite or Decisions run that stages nothing needs no ask (gate line 8). 2026-12-10: "Run the 20-speech commit
+# check ... (about 80 calls, nothing staged)?" Max: "you should have done that as per your skill and hooks,
+# without me asking."
+NO_STAGE = re.compile(r"\b(?:stages nothing|nothing (?:is |gets )?staged|stages no\b|no staging|grades nothing)", re.I)
+FLASH = re.compile(r"\bFlash\b(?!-Lite)", re.I)
+RUN_QUESTION = re.compile(r"(?:^|\n)[^\n]*\b(?:run|start|launch|bench|replay|rerun)\b[^\n?]*\?\s*$", re.I)
 PROBE_MAX = 12   # 1.1: up to 4 wordings x 3 cases, 1 run
 SMALL = 6        # under this, no gate lines needed (one or two probe calls)
 
@@ -77,8 +83,10 @@ def _case_faults(text, stage):
             out.append("- a whole-set replay with no `Open known misses: <n>` line (known misses on the changed "
                        "text, fixed or not)")
         elif int(misses.group(1)) and "approved" not in misses.group(2).lower():
-            out.append(f"- {misses.group(1)} open known misses: fix them (or get the owner's OK to ship them, "
-                       "quoted) before the commit replay, so it runs once")
+            out.append(f"- {misses.group(1)} open known misses: reread each student's whole text first (10.7: "
+                       "the models' level may be right; change your label if so), then fix the rest or get the "
+                       "owner's OK to ship them, quoted, before the commit replay, so it runs once. Never ask "
+                       "the owner to pick a level")
     return out
 
 
@@ -101,6 +109,9 @@ def faults(text):
     if n > 20 and not LOWER.search(text):
         out.append(f"- {n} calls with no line on why a lower stage won't do")
     out += _case_faults(text, stage)
+    if NO_STAGE.search(text) and not FLASH.search(text) and RUN_QUESTION.search(text):
+        out.append("- asks the user to start a Lite or Decisions run that stages nothing: gate line 8 says "
+                   "start it without asking. Keep the gate lines, drop the question, and run it")
     return n, out
 
 
