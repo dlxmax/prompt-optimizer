@@ -39,6 +39,7 @@ Lines 6-13 cover every text the user sees, notes sent mid-turn included. Answer 
    11.2. Reread the student's text for each AWAY row before the report; name each there.
    11.3. After a new replay, `moves.py init --merge` keeps filled rows that still match. Paste the script's count lines into the report. Unread rows block the commit; a report sent with them lists them as not checked. `wrong` row -> fix the rule or report a known miss.
    11.4. Bench against an earlier code output: "levels identical to baseline <name>; none claimed right", never "kept its level". A hook reply is a report: check its dates, names and counts against the files.
+   11.5. Every bench, probe or rerun report is a report: its moves.py rows are filled and `check` printed "0 not read" before it goes out, and each student whose level you call right or wrong there, moved or not, has their whole text opened after the user's last message (a read before it, a findings file or a summary is memory). The `grade_claims` Stop hook checks both (2026-12-10: a bench report called Lili's two moves and Erik's unmoved level wrong from earlier reads, with no moves rows).
 12. Level rule from one case: before coding, name a contrast case meeting its condition that should keep its level (made up if none). It moves too -> condition too wide.
 13. "Checked", "verified" or equivalent only with a line 10 or filled line 11 row saved in a file. A compaction summary isn't evidence: reopen the file. No file: write the row from the student's text first.
 
