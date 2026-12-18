@@ -1,12 +1,12 @@
 # Gemini Decisions API: when to use it
 
 <role>
-Reference for prompt-optimizer. Decides whether a grading or classification step goes to `gemini-decision-1` (Decisions API) instead of a generating call. API facts come from the caller's call-site facts (the docs MCP does not cover this API); anything missing is a deployer-verify item.
+Reference for prompt-optimizer. Decides whether a grading or classification step goes to `gemini-decision-2` (Decisions API) instead of a generating call. API facts come from the caller's call-site facts or the docs MCP (its pages may still show `gemini-decision-1`); anything missing is a deployer-verify item.
 </role>
 
 ## What it is
 
-Returns calibrated probabilities over a yes/no question, a choice list, or an ordered score scale. No text output; billed on input only; same input gives the same probabilities, but a caller that caches replies by input and questions serves the cache: bypass it to measure rerun stability. No reasoning, quotes, abstain, or comment. Unknown keys in a question get HTTP 400: strip comment or `_` keys before sending.
+Returns calibrated probabilities over a yes/no question, a choice list, or an ordered score scale. No text output; billed on input only; same input and question set gives the same probabilities (adding or removing a sibling question can shift them slightly: bench with the production question set), but a caller that caches replies by input and questions serves the cache: bypass it to measure rerun stability. No reasoning, quotes, abstain, or comment. Unknown keys in a question get HTTP 400: strip comment or `_` keys before sending.
 
 ## Use it when
 
@@ -39,13 +39,14 @@ Returns calibrated probabilities over a yes/no question, a choice list, or an or
 8. Exempt items that assert nothing (opinion questions) in code before asking. A "facts it takes for granted" clause scores them low: exempting "?" sentences cut wrongly flagged true sentences 20 of 123 to 7, missing 1 more false one (8 of 30).
 9. A choice question with a "none" option: read P(none) as its own signal. It caught 4 unsupported claims. Test "none" on the best cases too: an over-strict one emptied praise on excellent work.
 10. Set every threshold from the teacher's own graded set, never a default: one checker's best cutoff was 0.4, while a 3-level rubric's confidence ran 0.45-0.7, and true repeat-question pairs often scored 0.3-0.5 (against the revised gold: cutoff 0.3 caught 22/22 with 2/40 false flags; 0.4 20/22, 2/40; 0.5 18/22, 1/40; the first gold gave 19/24 and 14/24, so record the gold-file version beside every cutoff). A cutoff is provisional until it has two positives from two different inputs; a check tested only on its yes branch says so. The default 0.5 is an uncalibrated placeholder. Keep the cutoff in the sidecar or an env-overridable constant and log the probabilities.
+21. Cutoffs belong to one model. Every number in this file was measured on `gemini-decision-1`; on `gemini-decision-2` a carried-over cutoff is provisional until re-swept on the graded set. Yes/no probabilities now span 0-1 (were 0.01-0.99): drop parser checks on the old bounds. Score `confidence` now measures spread around the score, no longer the top level's probability: re-derive any cutoff on it, or read `probabilities`.
 11. Relative scoring: score each point in its own question, then in code compare each score to the same draft's other points plus an absolute floor. A floor alone did not separate points across drafts.
 12. Confirm step after a generating call that over-flags: keep a flag only when its probability passes the threshold. Reverse case: when lite's false negatives cost more (Decisions alone missed explicit lines), lite "yes" stands and lite "no" is overturned only when Decisions reaches a stated cutoff.
 13. Bench end to end: the decision is stable, the generating calls upstream are not. Keep bench data in a persistent folder (e.g. ~/.tabot/benches), never /tmp or a session scratchpad.
 14. Keep "not a match" exclusions in the criteria narrow. A broad no-rule ("own habits vs rules/society") pulled true repeats that cross it to No (statement vs question on the same central claim: 0.07-0.48).
 15. Adapter: convert probabilities in code to the fields the existing level code reads, so that code does not change. The caller passes the decide function; None keeps the lite answers. The request carries model, input and questions only: no thinking or temperature.
 
-## Measured (EFL speech scripts, posted teacher levels as truth)
+## Measured (`gemini-decision-1`, EFL speech scripts, posted teacher levels as truth)
 
 | Test | Decisions | Current generating grader |
 |---|---|---|
